@@ -60,7 +60,7 @@ dependencies = [
     "poethepoet",
     "pymarc>=5.2.0",
     "sqlitedict>=2.1.0",
-    "rero-invenio-base>=2.0.0",
+    "rero-invenio-base>=2.1.0",
     "dojson>=1.7.0"
 ]
 
