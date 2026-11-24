@@ -38,8 +38,8 @@ function db_init () {
     invenio db init create
     invenio index destroy --force --yes-i-know || true
 
-    info_msg "Search indices, indexing queue, roles, users and token"
-    invenio rero batch <(batch_index_init; batch_accounts)
+    info_msg "Search indices, indexing queue, roles, users, token and scheduled tasks"
+    invenio rero batch <(batch_index_init; batch_accounts; batch_scheduler)
 }
 
 function oai_init () {
