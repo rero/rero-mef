@@ -494,7 +494,7 @@ class EntityRecord(Record):
         # Retry up to 5 times to handle transient database connection issues
         for attempt in range(5):
             try:
-                return cls._get_all(with_deleted=with_deleted).count()
+                return cls._get_all(with_deleted=with_deleted).order_by(None).count()
             except OperationalError:
                 current_app.logger.exception(f"Get count OperationalError: {attempt + 1}")
                 db.session.rollback()
