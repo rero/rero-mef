@@ -4,6 +4,8 @@
 """Test api."""
 
 from celery import current_app as current_celery_app
+from invenio_db import db
+from sqlalchemy import event
 
 from rero_mef.agents import (
     AgentIdrefIndexer,
@@ -47,6 +49,24 @@ def test_entityrecord_api(app, agent_idref_record):
     indexed, failed = process_bulk_queue(stats_only=True)
     assert indexed >= 1
     assert failed == 0
+
+
+def test_count_does_not_sort(app, agent_idref_record):
+    """Counting skips the ordering of the batch generators, which made PostgreSQL sort every pid of the type."""
+    statements = []
+
+    def capture(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(db.engine, "before_cursor_execute", capture)
+    try:
+        assert AgentIdrefRecord.count() == 1
+    finally:
+        event.remove(db.engine, "before_cursor_execute", capture)
+
+    counts = [statement for statement in statements if "count(" in statement.lower()]
+    assert counts
+    assert all("ORDER BY" not in statement for statement in counts)
 
 
 def test_process_bulk_queue_reopens_a_closed_connection(app, agent_idref_record):
