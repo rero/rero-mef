@@ -6,11 +6,12 @@
 import click
 from celery import shared_task
 from flask import current_app
+from rero_invenio_base.modules.monitoring import set_timestamp
 
 from .api import Action, EntityIndexer
 from .stale import ASSOCIATION_PAIRS, TYPE_CONFLICT_SOURCES, audit, audit_type_conflicts, repair
 from .stale import repair_type_conflicts as repair_type_conflict_records
-from .utils import get_entity_class, set_timestamp
+from .utils import get_entity_class
 
 
 @shared_task(ignore_result=True)
