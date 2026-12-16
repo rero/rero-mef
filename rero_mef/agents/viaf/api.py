@@ -65,6 +65,16 @@ def _get_redirect_pid_from_msg(msg):
     return redirect_to_pid or None
 
 
+def _move_to_queue_end(record, reindex=False):
+    """Advance `_updated` of an unchanged record, so that `process_viaf_refresh` takes all others before it again.
+
+    :param record: VIAF record.
+    :param reindex: Reindex record.
+    """
+    record.commit()
+    record.dbcommit(reindex=reindex)
+
+
 class RetryableVIAFError(RuntimeError):
     """Transient VIAF fetch failure that callers should not treat as not-found."""
 
@@ -591,12 +601,16 @@ class AgentViafRecord(EntityRecord):
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to chained redirect")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         if not target_data:
             current_app.logger.warning(f"VIAF redirect target not found: {old_pid} -> {redirect_to_pid} | {msg}")
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} as target not found")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         target_data = _md5.add_md5(target_data)
 
