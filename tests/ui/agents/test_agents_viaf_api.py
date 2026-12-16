@@ -619,3 +619,19 @@ def test_get_all_missing_viaf_pids(app, agent_viaf_record, agent_mef_record):
     # agent_mef_record has a viaf_pid that matches agent_viaf_record so neither list has it
     assert isinstance(missing, list)
     assert isinstance(non_existing, dict)
+
+
+@mock.patch("requests.Session.get")
+def test_get_online_parse_error_is_retryable(mock_get, app):
+    """An unreadable VIAF answer is retried, not taken for a record VIAF does not know."""
+    old_delay = app.config.get("RERO_MEF_VIAF_REQUEST_DELAY")
+    app.config["RERO_MEF_VIAF_REQUEST_DELAY"] = 0
+    try:
+        response = mock_response(content="<html>maintenance</html>")
+        response.json = mock.Mock(side_effect=ValueError("no JSON"))
+        mock_get.return_value = response
+
+        with pytest.raises(RetryableVIAFError, match="PARSE ERROR"):
+            AgentViafRecord.get_online_record("VIAF", "66739143")
+    finally:
+        app.config["RERO_MEF_VIAF_REQUEST_DELAY"] = old_delay
