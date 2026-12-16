@@ -65,6 +65,16 @@ def _get_redirect_pid_from_msg(msg):
     return redirect_to_pid or None
 
 
+def _move_to_queue_end(record, reindex=False):
+    """Advance `_updated` of an unchanged record, so that `process_viaf_refresh` takes all others before it again.
+
+    :param record: VIAF record.
+    :param reindex: Reindex record.
+    """
+    record.commit()
+    record.dbcommit(reindex=reindex)
+
+
 class RetryableVIAFError(RuntimeError):
     """Transient VIAF fetch failure that callers should not treat as not-found."""
 
@@ -358,7 +368,7 @@ class AgentViafRecord(EntityRecord):
             with ``pid`` and ``sources``.
         :returns: tuple ``(record, message)`` where *record* is a dict and
             *message* describes the HTTP outcome.
-        :raises RetryableVIAFError: on network errors or a final 429.
+        :raises RetryableVIAFError: on network errors, a final 429 or an unreadable answer.
         """
         viaf_url = current_app.config.get("RERO_MEF_VIAF_BASE_URL")
         url = f"{viaf_url}/viaf"
@@ -511,8 +521,9 @@ class AgentViafRecord(EntityRecord):
                     if wiki_urls := result.get("wiki"):
                         result["wiki"] = sorted(wiki_urls)
             except Exception as e:
+                # an unreadable answer, often an error page served with HTTP 200, is retried like a network error
                 current_app.logger.exception(f"Error parsing VIAF response for {pid}")
-                return {}, f"VIAF get: {pid:<15} {url} | PARSE ERROR: {e}"
+                raise RetryableVIAFError(f"VIAF get: {pid:<15} {url} | PARSE ERROR: {e}") from e
 
         # make sure we got a VIAF with the same pid for source
         if viaf_source_code.upper() == "VIAF":
@@ -592,12 +603,16 @@ class AgentViafRecord(EntityRecord):
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to chained redirect")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         if not target_data:
             current_app.logger.warning(f"VIAF redirect target not found: {old_pid} -> {redirect_to_pid} | {msg}")
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} as target not found")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         target_data = _md5.add_md5(target_data)
 

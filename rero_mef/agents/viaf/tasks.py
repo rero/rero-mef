@@ -22,6 +22,7 @@ from .api import (
     AgentViafSearch,
     RetryableVIAFError,
     _get_redirect_pid_from_msg,
+    _move_to_queue_end,
 )
 
 _md5 = MD5Extension()
@@ -85,6 +86,8 @@ def _refresh_viaf_record(
     if not online_data:
         if verbose:
             click.echo(f"  VIAF {pid}: not found online")
+        if dbcommit and (existing_record := AgentViafRecord.get_record_by_pid(pid)):
+            _move_to_queue_end(existing_record, reindex=reindex)
         return Action.NOT_FOUND
 
     # Standard create or update with MD5 change detection
@@ -102,11 +105,7 @@ def _refresh_viaf_record(
         viaf_record.create_mef_and_agents(dbcommit=dbcommit, reindex=reindex)
 
     if action == Action.UPTODATE and dbcommit:
-        # Touch _updated so this record moves to the back of the queue.
-        # Without this, unchanged records stay at the front and are re-fetched
-        # every cycle instead of cycling through all records.
-        viaf_record.commit()
-        viaf_record.dbcommit(reindex=reindex)
+        _move_to_queue_end(viaf_record, reindex=reindex)
 
     if update_agents and action == Action.UPTODATE:
         # Force-sync agents even though VIAF data is unchanged — useful after
@@ -131,7 +130,8 @@ def process_viaf_refresh(
 ):
     """Refresh of oldest VIAF records.
 
-    Processes a batch of VIAF records ordered by _updated (oldest first).
+    Processes a batch of VIAF records ordered by _updated (oldest first). A processed record moves to the end of
+    the queue, also when VIAF does not know it; only transient errors leave it at the front for the next run.
     Designed to be run daily to gradually refresh all records over a
     configurable cycle (default ~6 months).
 
@@ -156,7 +156,8 @@ def process_viaf_refresh(
         with SqliteDict(db_path, autocommit=True) as pid_dict:
             if not pid_dict:
                 # Query oldest-updated VIAF records, fetch only PIDs
-                query = AgentViafSearch().sort({"_updated": {"order": "asc"}}).source("pid")
+                # `scan` ignores the sort without `preserve_order`
+                query = AgentViafSearch().params(preserve_order=True).sort({"_updated": {"order": "asc"}}).source("pid")
                 # Estimate total for progress bar (if possible)
                 total = AgentViafRecord.count()
                 if batch_size is not None:

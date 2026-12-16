@@ -4,9 +4,15 @@
 """Test VIAF tasks."""
 
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
+import pytest
+from invenio_db import db
+
 from rero_mef.agents import Action, AgentViafRecord
+from rero_mef.agents.viaf.api import RetryableVIAFError
+from rero_mef.agents.viaf.models import ViafMetadata
 from rero_mef.agents.viaf.tasks import (
     _refresh_viaf_record,
     process_viaf_refresh,
@@ -87,6 +93,9 @@ def test_process_viaf_refresh_default_batch(mock_refresh, app, agent_viaf_record
     hit.pid = agent_viaf_record.pid
 
     class _FakeQuery:
+        def params(self, *_args, **_kwargs):
+            return self
+
         def sort(self, *_args, **_kwargs):
             return self
 
@@ -196,3 +205,84 @@ def test_refresh_viaf_record_uptodate_no_touch_when_no_dbcommit(mock_get, app, a
     assert action == Action.UPTODATE
     mock_record.commit.assert_not_called()
     mock_record.dbcommit.assert_not_called()
+
+
+def create_aged_viaf(pid, days):
+    """Create a VIAF record last updated the given number of days ago."""
+    record, _ = AgentViafRecord.create_or_update({"pid": pid}, delete_pid=False, dbcommit=True, reindex=True)
+    # a bulk update: saving the model would set `updated` to now
+    db.session.query(ViafMetadata).filter_by(id=record.id).update(
+        {"updated": datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)}
+    )
+    db.session.commit()
+    db.session.expire_all()
+    AgentViafRecord.get_record_by_pid(pid).reindex(forceindex=True)
+
+
+def refresh_batch(responses, batch_size=1):
+    """Refresh a batch of the VIAF records with the given online responses by pid.
+
+    :returns: Pids asked online for a refresh, in order.
+    """
+    asked = []
+
+    def get_online_record(viaf_source_code, pid, **_kwargs):
+        asked.append(pid)
+        response = responses[pid]
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    with mock.patch.object(AgentViafRecord, "get_online_record", side_effect=get_online_record):
+        process_viaf_refresh(batch_size=batch_size)
+    return asked
+
+
+@pytest.fixture
+def viaf_queue(app):
+    """Two VIAF records older than all others, the oldest one indexed last."""
+    create_aged_viaf("7002", days=4000)
+    create_aged_viaf("7001", days=5000)
+    yield
+    for pid in ("7001", "7002"):
+        if record := AgentViafRecord.get_record_by_pid(pid):
+            record.delete(dbcommit=True, delindex=True)
+    AgentViafRecord.flush_indexes()
+
+
+NOT_FOUND = ({}, "NO RECORD")
+
+
+def test_process_viaf_refresh_oldest_first(viaf_queue):
+    """The batch takes the oldest record, whatever the order of the index."""
+    assert refresh_batch({"7001": NOT_FOUND}) == ["7001"]
+
+
+@pytest.mark.parametrize(
+    "responses",
+    [
+        {"7001": NOT_FOUND},
+        {"7001": (None, "| REDIRECT -> 7003"), "7003": NOT_FOUND},
+        {"7001": (None, "| REDIRECT -> 7003"), "7003": (None, "| REDIRECT -> 7004")},
+    ],
+    ids=["not found", "redirect target not found", "chained redirect"],
+)
+def test_process_viaf_refresh_unresolved_leaves_the_front(viaf_queue, responses):
+    """A record VIAF gives no data for does not block the records after it."""
+    assert refresh_batch(responses) == list(responses)
+    assert refresh_batch({"7002": NOT_FOUND}) == ["7002"]
+    assert AgentViafRecord.get_record_by_pid("7001")
+
+
+@pytest.mark.parametrize(
+    "responses",
+    [
+        {"7001": RetryableVIAFError("429")},
+        {"7001": (None, "| REDIRECT -> 7003"), "7003": RetryableVIAFError("429")},
+    ],
+    ids=["record", "redirect target"],
+)
+def test_process_viaf_refresh_transient_error_is_retried_first(viaf_queue, responses):
+    """A record that could not be asked stays at the front for the next run."""
+    assert refresh_batch(responses) == list(responses)
+    assert refresh_batch({"7001": NOT_FOUND}) == ["7001"]
