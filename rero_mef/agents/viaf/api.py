@@ -25,7 +25,7 @@ from rero_mef.utils import (
 )
 from rero_mef.version import __version__
 
-from .. import AgentGndRecord, AgentIdrefRecord, AgentMefRecord, AgentReroRecord
+from .. import AgentGndRecord, AgentIdrefRecord, AgentMefRecord
 from ..api import Action, EntityIndexer, EntityRecord
 from .fetchers import viaf_id_fetcher
 from .minters import viaf_id_minter
@@ -63,6 +63,16 @@ def _get_redirect_pid_from_msg(msg):
         return None
     redirect_to_pid = msg.split(marker, maxsplit=1)[1].strip()
     return redirect_to_pid or None
+
+
+def _move_to_queue_end(record, reindex=False):
+    """Advance `_updated` of an unchanged record, so that `process_viaf_refresh` takes all others before it again.
+
+    :param record: VIAF record.
+    :param reindex: Reindex record.
+    """
+    record.commit()
+    record.dbcommit(reindex=reindex)
 
 
 class RetryableVIAFError(RuntimeError):
@@ -104,11 +114,9 @@ class AgentViafRecord(EntityRecord):
             "info": "German National Library",
             "record_class": AgentGndRecord,
         },
-        "RERO": {
-            "name": "rero",
-            "info": "RERO - Library Network of Western Switzerland",
-            "record_class": AgentReroRecord,
-        },
+        # RERO is obsolete and VIAF does not cluster it any more: its pid is still read, but it never links a
+        # RERO agent to a cluster, so VIAF neither moves nor splits RERO agents in MEF records.
+        "RERO": {"name": "rero", "info": "RERO - Library Network of Western Switzerland"},
         "SZ": {"name": "sz", "info": "Swiss National Library"},
         "BNE": {"name": "bne", "info": "National Library of Spain"},
         "BNF": {"name": "bnf", "info": "National Library of France"},
@@ -258,7 +266,8 @@ class AgentViafRecord(EntityRecord):
         for mef_record in AgentMefRecord.get_mef(self.pid, self.name):
             changed = False
             for agent in mef_record.get_entities_records():
-                if agent.pid not in viaf_agents_pids:
+                # sources VIAF does not link (RERO) stay in their MEF record
+                if agent.name in self.sources_used and agent.pid not in viaf_agents_pids:
                     mef_record.pop(agent.name)
                     old_agents[agent.pid] = agent
                     actions = set_actions(
@@ -592,12 +601,16 @@ class AgentViafRecord(EntityRecord):
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to chained redirect")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         if not target_data:
             current_app.logger.warning(f"VIAF redirect target not found: {old_pid} -> {redirect_to_pid} | {msg}")
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} as target not found")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
         target_data = _md5.add_md5(target_data)
 
@@ -633,7 +646,8 @@ class AgentViafRecord(EntityRecord):
         if isinstance(agent, AgentViafRecord):
             return [cls.get_record_by_pid(agent.get("pid"))]
         pid = agent.get("pid")
-        viaf_pid_name = agent.viaf_pid_name
+        if not (viaf_pid_name := agent.viaf_pid_name):
+            return []
         query = (
             AgentViafSearch()
             .filter({"term": {viaf_pid_name: pid}})
