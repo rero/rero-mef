@@ -240,9 +240,14 @@ class EntityRecord(Record):
                 "authorized_access_point",
                 "type",
                 "relation_pid",
-                "deleted",
             ]
             original_data = {k: v for k, v in agent_record.items() if k in copy_fields}
+            # `deleted` is not among them: a record the source delivers again without it is live again, and keeping
+            # the mark would hide it for ever, since the md5 then matches. A redirect ends with the deletion too,
+            # otherwise `get_latest` would go on sending requests for a live record somewhere else.
+            if agent_record.get("deleted") and not data.get("deleted"):
+                if original_data.get("relation_pid", {}).get("type") == "redirect_to":
+                    original_data.pop("relation_pid")
             data = original_data | data
             # No source states when it deleted a record, so every transformation stamps `deleted` with the time it
             # ran. Taking that stamp would give a tombstone a new md5 on every harvest that re-delivers it, and

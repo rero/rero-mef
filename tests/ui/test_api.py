@@ -108,6 +108,53 @@ def test_create_or_update_keeps_the_first_deletion_stamp(app, agent_idref_record
     assert record["deleted"] == first_seen
 
 
+def test_create_or_update_revives_a_record_the_source_delivers_live(app, agent_idref_data):
+    """A deleted record the source delivers again without `deleted` is live again, and so is its MEF record.
+
+    Keeping the mark would hide the record for ever: nothing else differs, so the md5 matches and every harvest
+    reports `uptodate`.
+    """
+    live = dict(agent_idref_data) | {"pid": "099999994"}
+    record, _ = AgentIdrefRecord.create_or_update(data=dict(live), dbcommit=True, reindex=True)
+    record.create_or_update_mef(dbcommit=True, reindex=True)
+
+    tombstone = live | {"deleted": "2026-02-24T06:14:41.024409+00:00"}
+    record, _ = AgentIdrefRecord.create_or_update(data=tombstone, dbcommit=True, reindex=True, test_md5=True)
+    mef_record, _ = record.create_or_update_mef(dbcommit=True, reindex=True)
+    assert mef_record.get("deleted")
+
+    record, action = AgentIdrefRecord.create_or_update(data=dict(live), dbcommit=True, reindex=True, test_md5=True)
+
+    assert action == Action.REPLACE
+    assert "deleted" not in AgentIdrefRecord.get_record_by_pid("099999994")
+    record.create_or_update_mef(dbcommit=True, reindex=True)
+    assert "deleted" not in AgentMefRecord.get_record_by_pid(mef_record.pid)
+
+
+def test_create_or_update_drops_the_redirect_of_a_revived_record(app, agent_idref_data):
+    """A redirected record delivered live again no longer points elsewhere, but keeps where it came from."""
+    live = dict(agent_idref_data) | {"pid": "099999995"}
+    redirected = live | {
+        "deleted": "2026-02-24T06:14:41.024409+00:00",
+        "relation_pid": {"type": "redirect_to", "value": "099999996"},
+    }
+    AgentIdrefRecord.create_or_update(data=dict(live), dbcommit=True, reindex=True)
+    AgentIdrefRecord.create_or_update(data=redirected, dbcommit=True, reindex=True)
+
+    record, action = AgentIdrefRecord.create_or_update(data=dict(live), dbcommit=True, reindex=True, test_md5=True)
+    assert action == Action.REPLACE
+    assert "deleted" not in record
+    assert "relation_pid" not in record
+
+    origin = {"type": "redirect_from", "value": "099999997"}
+    AgentIdrefRecord.create_or_update(
+        data=redirected | {"relation_pid": origin}, dbcommit=True, reindex=True, test_md5=True
+    )
+    record, _ = AgentIdrefRecord.create_or_update(data=dict(live), dbcommit=True, reindex=True, test_md5=True)
+    assert "deleted" not in record
+    assert record["relation_pid"] == origin
+
+
 def test_create_or_update_discards_an_unknown_deleted_record(app, agent_idref_data):
     """A record already deleted at the source before we held it is not created.
 
