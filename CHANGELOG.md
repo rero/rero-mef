@@ -2,6 +2,101 @@
 
 <!-- version list -->
 
+## v2.0.2 (2026-12-21)
+
+### Bug Fixes
+
+- **agents**: Keep a VIAF cluster in one MEF record
+  ([`16d36c1`](https://github.com/rero/rero-mef/commit/16d36c1c5d045165bd9f579722d8456a9d679af9))
+
+- **agents**: Refresh the oldest VIAF records first
+  ([`337c1ea`](https://github.com/rero/rero-mef/commit/337c1ea947bb4ee7cc5a7f9cf7f3da9f55d76840))
+
+- **harvest**: Report failures and hide the token
+  ([`0912e33`](https://github.com/rero/rero-mef/commit/0912e330645330525909de0562449be5d8c25c12))
+
+- **harvest**: Revive records delivered live again
+  ([`0fc51a2`](https://github.com/rero/rero-mef/commit/0fc51a28271cc0d7bdf8ea49851eb877fa5aa258))
+
+- **mef**: Give entities without a MEF record one
+  ([`daca414`](https://github.com/rero/rero-mef/commit/daca41451e51b223c0c10dbfd05f0eb36e09e348))
+
+- **mef**: Reopen a dead pooled broker connection
+  ([`1aa09a1`](https://github.com/rero/rero-mef/commit/1aa09a18df2081a43efa0d937ad1f3189f71bf92))
+
+- **mef**: Repair stale type conflict flags
+  ([`4b1534f`](https://github.com/rero/rero-mef/commit/4b1534f310bad77762a90c1ac30f6cbfb4a31e0d))
+
+- **mef**: Set the all_mef alias only from the CLI
+  ([`1b8c587`](https://github.com/rero/rero-mef/commit/1b8c587c495d3cbe1add7f266abacfbd7cfb2ccf))
+
+- **oaiharvester**: Exit non-zero when a harvest fails
+  ([`9f03a4d`](https://github.com/rero/rero-mef/commit/9f03a4ddd47c238cb1ec620f71b954eab15f5707))
+
+- **tests**: Ignore .env
+  ([`2088b6a`](https://github.com/rero/rero-mef/commit/2088b6a97357c9d11b7dc84ad8e74c5ecb7afc39))
+
+### Build System
+
+- **deps**: Bump dnspython to 2.9.2
+  ([`d4666e6`](https://github.com/rero/rero-mef/commit/d4666e6c8397f012b5a88e8f1028012a4dc8aaa0))
+
+- **docker**: Drop Dockerfile.base
+  ([`0e76984`](https://github.com/rero/rero-mef/commit/0e76984247f181a4dc1e7b030f2ac9e1ab76d330))
+
+- **docker**: Simplify the compose setup
+  ([`db69309`](https://github.com/rero/rero-mef/commit/db69309c469f4a69386caeb21392938b715dbf79))
+
+- **docker**: Use PostgreSQL 17 for development
+  ([`75790cf`](https://github.com/rero/rero-mef/commit/75790cf4eb07aeafb721a16215afb7b80f0c6580))
+
+### Chores
+
+- **deps**: Upgrade locked dependencies
+  ([`026a964`](https://github.com/rero/rero-mef/commit/026a9642867bbc73681c2661653b4c47547e0350))
+
+- **deps**: Upgrade locked dependencies
+  ([`d457ebd`](https://github.com/rero/rero-mef/commit/d457ebde4e0f6eae5c15cebfa797f36371076181))
+
+- **docker**: Remove the unused full compose file
+  ([`a076f88`](https://github.com/rero/rero-mef/commit/a076f8809e6bf600e784907dabe90626d2a32530))
+
+- **infra**: Migrate from Elasticsearch to OpenSearch
+  ([`daee419`](https://github.com/rero/rero-mef/commit/daee41929e3245bc23698e9fb106d7beaa1f56d8))
+
+### Continuous Integration
+
+- Bump actions/create-github-app-token from 3.2.0 to 3.4.0
+  ([`6dab660`](https://github.com/rero/rero-mef/commit/6dab6607720a82b20eb5ab0ad752966dd866c47b))
+
+- Bump astral-sh/setup-uv from 10.0.1 to 10.4.0
+  ([`d42e06b`](https://github.com/rero/rero-mef/commit/d42e06b53037be12e946834d31c0b8a58bf8413d))
+
+- Split dev and deploy tests
+  ([`b9086f3`](https://github.com/rero/rero-mef/commit/b9086f326146a214f4860d239e71cca46fb292ce))
+
+### Performance Improvements
+
+- **mef**: Count the records without sorting them
+  ([`bc44442`](https://github.com/rero/rero-mef/commit/bc44442d5d82788945e9fced3cafae8424e59ee8))
+
+- **mef**: Speed up the multiple MEF detection
+  ([`912eb3d`](https://github.com/rero/rero-mef/commit/912eb3d071f1b7208dd1310d80688bd9e1a2d893))
+
+### Refactoring
+
+- Use the invenio-search engine facade
+  ([`9e356a3`](https://github.com/rero/rero-mef/commit/9e356a3b1632405e902cb4a213930ac87ada08ec))
+
+### Testing
+
+- **mef**: Close the connection after publishing
+  ([`52f38ec`](https://github.com/rero/rero-mef/commit/52f38ecdc031f4455fe567e264499cdf4c71e515))
+
+- **monitoring**: Import at the top of the module
+  ([`3f20d05`](https://github.com/rero/rero-mef/commit/3f20d05efa46383ad28809a3bd89326bb6f34fd7))
+
+
 ## v2.0.1 (2026-11-03)
 
 ### Bug Fixes
