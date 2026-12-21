@@ -143,7 +143,7 @@ def test_cli_clean_multiple_mef_flushes_before_orphan_scan(app, script_info):
             return_value=(
                 None,
                 {"aidref": {"entity-1": ["mef-1", "mef-2"]}},
-                None,
+                {"aidref": []},
                 None,
             ),
         ),
@@ -158,7 +158,7 @@ def test_cli_clean_multiple_mef_flushes_before_orphan_scan(app, script_info):
         ),
         mock.patch(
             "rero_mef.cli.ConceptMefRecord.get_multiple_missing_pids",
-            return_value=(None, {}, None, None),
+            return_value=(None, {}, {}, None),
         ),
         mock.patch(
             "rero_mef.cli.ConceptMefRecord.get_all_pids_without_entities_and_viaf",
@@ -166,7 +166,7 @@ def test_cli_clean_multiple_mef_flushes_before_orphan_scan(app, script_info):
         ),
         mock.patch(
             "rero_mef.cli.PlaceMefRecord.get_multiple_missing_pids",
-            return_value=(None, {}, None, None),
+            return_value=(None, {}, {}, None),
         ),
         mock.patch(
             "rero_mef.cli.PlaceMefRecord.get_all_pids_without_entities_and_viaf",
@@ -187,6 +187,21 @@ def test_cli_clean_multiple_mef_flushes_before_orphan_scan(app, script_info):
         "flush_indexes",
         "get_all_pids_without_entities_and_viaf",
     ]
+
+
+def test_cli_clean_multiple_mef_creates_missing_mef(app, script_info, agent_idref_record):
+    """An entity without MEF record, e.g. displaced by an unfinished consolidation, gets one."""
+    name, pid = agent_idref_record.name, agent_idref_record.pid
+    assert AgentMefRecord.get_mef(pid, name) == []
+    runner = CliRunner()
+
+    res = runner.invoke(clean_multiple_mef, ["--dry-run", "-r", "aidref"], obj=script_info, catch_exceptions=False)
+    assert "aidref: duplicates=0 missing=1" in res.output
+    assert AgentMefRecord.get_mef(pid, name) == []
+
+    res = runner.invoke(clean_multiple_mef, ["-r", "aidref"], obj=script_info, catch_exceptions=False)
+    assert "aidref: duplicates=0 missing=1 reconciled=1" in res.output
+    assert len(AgentMefRecord.get_mef(pid, name)) == 1
 
 
 def test_rabbitmq_queue_count(app):
