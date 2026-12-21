@@ -1333,7 +1333,7 @@ def reindex_missing(entities, verbose):
 def clean_multiple_mef(record_types, dry_run, verbose):
     """Clean duplicate MEF mappings by reconciling entity records.
 
-    Detects entity pids that point to multiple MEF records and runs
+    Detects entity pids that point to multiple MEF records or to none, and runs
     ``create_or_update_mef`` for those entity records to reconcile mappings.
     Also reports or deletes orphaned MEF records that no longer contain any
     source links or VIAF pid after reconciliation.
@@ -1350,6 +1350,7 @@ def clean_multiple_mef(record_types, dry_run, verbose):
     selected_types = set(record_types or [])
     details = {}
     duplicates_count = 0
+    missing_count = 0
     reconciled_count = 0
     orphan_details = {}
     orphan_count = 0
@@ -1361,15 +1362,20 @@ def clean_multiple_mef(record_types, dry_run, verbose):
             if selected_types
             else group_types
         ):
-            _, multiple_pids, _, _ = mef_cls.get_multiple_missing_pids(record_types=current_types, verbose=verbose)
+            _, multiple_pids, missing_pids, _ = mef_cls.get_multiple_missing_pids(
+                record_types=current_types, verbose=verbose
+            )
             for pid_type, entity_map in multiple_pids.items():
-                if not entity_map:
+                # an entity without MEF record, e.g. displaced by a consolidation that did not finish
+                missing = missing_pids.get(pid_type, [])
+                if not entity_map and not missing:
                     continue
-                entity_pids = list(entity_map.keys())
-                count = len(entity_pids)
-                duplicates_count += count
-                info = details.setdefault(pid_type, {"duplicates": 0, "reconciled": 0})
-                info["duplicates"] += count
+                entity_pids = [*entity_map, *missing]
+                duplicates_count += len(entity_map)
+                missing_count += len(missing)
+                info = details.setdefault(pid_type, {"duplicates": 0, "missing": 0, "reconciled": 0})
+                info["duplicates"] += len(entity_map)
+                info["missing"] += len(missing)
 
                 if dry_run:
                     continue
@@ -1400,15 +1406,17 @@ def clean_multiple_mef(record_types, dry_run, verbose):
                     orphan_details[group_name]["deleted"] += 1
 
     if not details and orphan_count == 0:
-        click.secho("No duplicated or orphaned MEF mappings found.", fg="green")
+        click.secho("No duplicated, missing or orphaned MEF mappings found.", fg="green")
         return
 
     for pid_type in sorted(details):
         info = details[pid_type]
         if dry_run:
-            click.echo(f"{pid_type}: duplicates={info['duplicates']}")
+            click.echo(f"{pid_type}: duplicates={info['duplicates']} missing={info['missing']}")
         else:
-            click.echo(f"{pid_type}: duplicates={info['duplicates']} reconciled={info['reconciled']}")
+            click.echo(
+                f"{pid_type}: duplicates={info['duplicates']} missing={info['missing']} reconciled={info['reconciled']}"
+            )
 
     for group_name in [plan[0] for plan in plans if plan[0] in orphan_details]:
         info = orphan_details[group_name]
@@ -1419,14 +1427,15 @@ def clean_multiple_mef(record_types, dry_run, verbose):
 
     if dry_run:
         click.secho(
-            f"Detected duplicate entity mappings: {duplicates_count}; orphaned mef records: {orphan_count}",
+            f"Detected duplicate entity mappings: {duplicates_count}; orphaned mef records: {orphan_count}; "
+            f"entities without mef record: {missing_count}",
             fg="yellow",
         )
     else:
         click.secho(
             "Detected duplicate entity mappings: "
             f"{duplicates_count}; reconciled: {reconciled_count}; "
-            f"deleted orphaned mef records: {deleted_orphan_count}",
+            f"deleted orphaned mef records: {deleted_orphan_count}; entities without mef record: {missing_count}",
             fg="green",
         )
 
