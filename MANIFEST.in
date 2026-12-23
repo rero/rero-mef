@@ -12,7 +12,6 @@ include scripts/bootstrap
 include scripts/console
 include scripts/server
 include scripts/setup
-include scripts/update
 recursive-include docker *.cfg *.conf *.crt *.ini *.key *.pem *.sh
 
 # added by check_manifest.py
