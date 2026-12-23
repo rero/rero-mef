@@ -9,13 +9,13 @@ arrives, changes type or goes away.
 """
 
 from click.testing import CliRunner
+from rero_invenio_base.modules.monitoring import get_timestamp
 
 from rero_mef.agents import AgentGndRecord, AgentMefRecord
 from rero_mef.cli import repair_type_conflicts as cli_repair_type_conflicts
 from rero_mef.places import PlaceGndRecord
 from rero_mef.stale import audit_type_conflicts
 from rero_mef.tasks import repair_type_conflicts
-from rero_mef.utils import get_timestamp
 
 from ..utils import create_record
 

@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -28,7 +29,6 @@ import sentry_sdk
 import sqlalchemy
 from dateutil import parser
 from flask import current_app
-from invenio_cache.proxies import current_cache
 from invenio_db import db
 from invenio_oaiharvester.api import get_info_by_oai_name
 from invenio_oaiharvester.errors import (
@@ -717,6 +717,24 @@ def pidstore_csv_line(entity, entity_pid, record_uuid, date):
     return pidstore_line + os.linesep
 
 
+@contextmanager
+def advisory_lock(name):
+    """Hold a PostgreSQL lock, which the server releases by itself when the process dies.
+
+    :param name: Name of the lock.
+    :returns: True when the lock was acquired, False when it is held elsewhere.
+    """
+    # Autocommit: no transaction stays open for as long as the lock is held.
+    with db.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        try:
+            yield connection.scalar(
+                sqlalchemy.select(sqlalchemy.func.pg_try_advisory_lock(sqlalchemy.func.hashtext(name)))
+            )
+        finally:
+            # Closing the connection releases the lock, and unlike an unlock cannot fail on a lost connection.
+            connection.invalidate()
+
+
 def raw_connection():
     """Return a raw connection to the database."""
     with current_app.app_context():
@@ -1052,34 +1070,6 @@ def append_fixtures_new_identifiers(identifier, pids, pid_type):
             .pid_value
         )
         identifier._set_sequence(max_pid)
-
-
-def set_timestamp(name, **kwargs):
-    """Set timestamp in current cache.
-
-    Allows to timestamp functionality and monitoring of the changed timestamps externaly via url requests.
-
-    :param name: name of time stamp.
-    :returns: time of time stamp
-    """
-    time_stamps = current_cache.get("timestamps") or {}
-    utc_now = datetime.now(UTC)
-    time_stamps[name] = {}
-    time_stamps[name]["time"] = utc_now
-    for key, value in kwargs.items():
-        time_stamps[name][key] = value
-    current_cache.set("timestamps", time_stamps)
-    return utc_now
-
-
-def get_timestamp(name):
-    """Get timestamp in current cache.
-
-    :param name: name of time stamp.
-    :returns: time of time stamp
-    """
-    time_stamps = current_cache.get("timestamps")
-    return time_stamps.get(name) if time_stamps else None
 
 
 class JsonWriter:
