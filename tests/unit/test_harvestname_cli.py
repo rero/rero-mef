@@ -37,3 +37,12 @@ def test_harvestname_failure_exits_non_zero():
     assert res.exit_code == 1, res.output
     assert "Harvest concepts.gnd failed" in res.output
     assert "Count:" not in res.output
+
+
+def test_harvestname_enqueue_uses_the_registered_task():
+    script_info = ScriptInfo(create_app=lambda: Flask("test"))
+    with mock.patch("rero_mef.cli.task_harvest_records.delay") as delay:
+        res = CliRunner().invoke(harvestname, ["-n", "concepts.gnd", "-k"], obj=script_info)
+
+    assert res.exit_code == 0, res.output
+    assert delay.call_args.kwargs["name"] == "concepts.gnd"
