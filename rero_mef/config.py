@@ -162,10 +162,6 @@ CELERY_BEAT_SCHEDULE = {
         "task": "rero_mef.tasks.repair_type_conflicts",
         "schedule": crontab(minute=30, hour=0),
     },
-    "os-monitor": {
-        "task": "rero_mef.monitoring.tasks.index_os_stats",
-        "schedule": timedelta(minutes=1),
-    },
 }
 CELERY_BROKER_HEARTBEAT = 0
 #: Override invenio-celery msgpack defaults — JSON is accepted by Kombu without
