@@ -37,6 +37,10 @@ add_exceptions "PYSEC-2026-1939"
 # 4.0.2 which pins pytest<9.0.0. Mitigated: tests run in isolated environments with a
 # single trusted user; no untrusted local users have access to the test runner's /tmp.
 add_exceptions "PYSEC-2026-1845"
+# pillow 13.0.0 CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9, no patched release): ImageMath integer
+# division and modulo can trigger a hardware exception. Mitigated: pillow only comes with
+# invenio-formatter, and rero-mef never evaluates ImageMath expressions.
+add_exceptions "CVE-2026-137940"
 pip-audit "${pip_audit_exceptions[@]}"
 
 info_msg "Test formatting:"
