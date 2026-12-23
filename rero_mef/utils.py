@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from io import StringIO
@@ -714,6 +715,24 @@ def pidstore_csv_line(entity, entity_pid, record_uuid, date):
     ]
     pidstore_line = sep.join(pidstore_data)
     return pidstore_line + os.linesep
+
+
+@contextmanager
+def advisory_lock(name):
+    """Hold a PostgreSQL lock, which the server releases by itself when the process dies.
+
+    :param name: Name of the lock.
+    :returns: True when the lock was acquired, False when it is held elsewhere.
+    """
+    # Autocommit: no transaction stays open for as long as the lock is held.
+    with db.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        try:
+            yield connection.scalar(
+                sqlalchemy.select(sqlalchemy.func.pg_try_advisory_lock(sqlalchemy.func.hashtext(name)))
+            )
+        finally:
+            # Closing the connection releases the lock, and unlike an unlock cannot fail on a lost connection.
+            connection.invalidate()
 
 
 def raw_connection():
