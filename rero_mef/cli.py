@@ -1297,10 +1297,15 @@ def reindex_missing(entities, delay, verbose):
     :param delay: recent minutes to ignore.
     :param verbose: Verbose.
     """
+    monitoring = Monitoring(time_delta=delay)
+    endpoints = monitoring.endpoints()
+    # Without its index all records of a type count as missing, and the first one would create it without mapping.
+    if no_index := [entity for entity in entities if monitoring.get_search_count(endpoints[entity]["index"]) is None]:
+        raise click.ClickException(f"No index for: {', '.join(no_index)}")
     for entity in entities:
         click.secho(f"Reindex missing {entity} from the index.", fg="green")
         entity_class = get_entity_class(entity)
-        pids_search, pids_db, pids_search_double = Monitoring(time_delta=delay).get_search_db_missing_pids(entity)
+        pids_search, pids_db, pids_search_double = monitoring.get_search_db_missing_pids(entity)
         if verbose:
             click.secho(f"  {entity} search: {len(pids_search)} DB: {len(pids_db)} Double:{len(pids_search_double)}")
         for pid in progressbar(items=pids_db, length=len(pids_db), verbose=verbose):
