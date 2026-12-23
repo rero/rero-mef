@@ -169,9 +169,9 @@ CELERY_BEAT_SCHEDULE = {
     # source of its type and outside the backups (02:00-04:00 UTC). The agents go first, away from the VIAF refresh.
     **{
         f"harvest-{name.replace('.', '-')}": {
-            "task": f"rero_mef.{name}.tasks.process_records_from_dates",
+            "task": "rero_mef.tasks.harvest_records",
             "schedule": crontab(minute=30, hour=hours),
-            "kwargs": {"test_md5": True, "viaf_online": True},
+            "kwargs": {"name": name, "test_md5": True, "viaf_online": True},
             "enabled": False,
         }
         for name, hours in (
