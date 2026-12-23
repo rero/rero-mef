@@ -91,8 +91,6 @@ rero-ils = "invenio_app.cli:cli"
 [project.entry-points."invenio_celery.tasks"]
 rero_mef = "rero_mef.tasks"
 agents = "rero_mef.agents.tasks"
-concepts = "rero_mef.concepts.tasks"
-places = "rero_mef.places.tasks"
 monitoring = "rero_mef.monitoring.tasks"
 
 
