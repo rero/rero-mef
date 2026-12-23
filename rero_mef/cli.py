@@ -45,6 +45,7 @@ from .monitoring.api import Monitoring
 from .places import PlaceMefRecord
 from .tasks import create_or_update as task_create_or_update
 from .tasks import delete as task_delete
+from .tasks import harvest_records as task_harvest_records
 from .tasks import process_bulk_queue as task_process_bulk_queue
 from .tasks import repair_stale_associations as task_repair_stale_associations
 from .tasks import repair_type_conflicts as task_repair_type_conflicts
@@ -807,7 +808,8 @@ def harvestname(name, from_date, until_date, arguments, quiet, enqueue, test_md5
     mef_action_count = {}
     if harvest_task:
         if enqueue:
-            job = harvest_task.delay(
+            job = task_harvest_records.delay(
+                name=name,
                 from_date=from_date,
                 until_date=until_date,
                 test_md5=test_md5,

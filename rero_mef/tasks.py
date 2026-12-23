@@ -6,6 +6,7 @@
 import click
 from celery import shared_task
 from flask import current_app
+from invenio_records_rest.utils import obj_or_import_string
 from rero_invenio_base.modules.monitoring import set_timestamp
 
 from .api import Action, EntityIndexer
@@ -27,6 +28,22 @@ def process_bulk_queue(version_type=None, search_bulk_kwargs=None, stats_only=Tr
     return EntityIndexer(version_type=version_type).process_bulk_queue(
         search_bulk_kwargs=search_bulk_kwargs, stats_only=stats_only
     )
+
+
+@shared_task(ignore_result=True)
+def harvest_records(name, **kwargs):
+    """Harvest an OAI source, and fail the task when the harvest failed.
+
+    :param name: Name of the OAI source, `agents.gnd` for instance.
+    :param kwargs: Arguments of the `process_records_from_dates` of the source.
+    :returns: Tuple (count, action counts, MEF action counts).
+    :raises RuntimeError: When the harvest failed.
+    """
+    process_records = obj_or_import_string(f"rero_mef.{name}.tasks:process_records_from_dates")
+    count, action_count, mef_action_count = process_records(**kwargs)
+    if count < 0:
+        raise RuntimeError(f"Harvest {name} failed")
+    return count, action_count, mef_action_count
 
 
 @shared_task
