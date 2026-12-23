@@ -12,7 +12,7 @@ from rero_invenio_base.modules.monitoring import set_timestamp
 from .api import Action, EntityIndexer
 from .stale import ASSOCIATION_PAIRS, TYPE_CONFLICT_SOURCES, audit, audit_type_conflicts, repair
 from .stale import repair_type_conflicts as repair_type_conflict_records
-from .utils import get_entity_class
+from .utils import advisory_lock, get_entity_class
 
 
 @shared_task(ignore_result=True)
@@ -34,13 +34,19 @@ def process_bulk_queue(version_type=None, search_bulk_kwargs=None, stats_only=Tr
 def harvest_records(name, **kwargs):
     """Harvest an OAI source, and fail the task when the harvest failed.
 
+    The harvest is skipped while another one of the same source is still running.
+
     :param name: Name of the OAI source, `agents.gnd` for instance.
     :param kwargs: Arguments of the `process_records_from_dates` of the source.
-    :returns: Tuple (count, action counts, MEF action counts).
+    :returns: Tuple (count, action counts, MEF action counts), None when skipped.
     :raises RuntimeError: When the harvest failed.
     """
     process_records = obj_or_import_string(f"rero_mef.{name}.tasks:process_records_from_dates")
-    count, action_count, mef_action_count = process_records(**kwargs)
+    with advisory_lock(f"harvest:{name}") as locked:
+        if not locked:
+            current_app.logger.warning(f"Harvest {name} skipped: the previous one is still running")
+            return None
+        count, action_count, mef_action_count = process_records(**kwargs)
     if count < 0:
         raise RuntimeError(f"Harvest {name} failed")
     return count, action_count, mef_action_count
