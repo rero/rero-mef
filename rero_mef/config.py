@@ -184,10 +184,11 @@ CELERY_BEAT_SCHEDULE = {
         )
     },
     # Refreshes the oldest VIAF records within the daily quota of viaf.org. It updates the agents, so it runs between
-    # the last agent harvest of the day (17:30 UTC) and the first of the next (04:30 UTC).
+    # the last agent harvest of the day (17:30 UTC) and the repairs (00:00 UTC). At 15 seconds a record, the longest
+    # delay and timeout of a request, the batch takes five hours.
     "viaf-refresh": {
         "task": "rero_mef.agents.viaf.tasks.process_viaf_refresh",
-        "schedule": crontab(minute=0, hour=22),
+        "schedule": crontab(minute=0, hour=19),
         "kwargs": {"batch_size": 1200, "update_agents": True},
         "enabled": False,
     },

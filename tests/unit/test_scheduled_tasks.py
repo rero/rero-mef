@@ -11,7 +11,12 @@ from flask import Flask
 from invenio_records_rest.utils import obj_or_import_string
 
 from rero_mef.api import Action
-from rero_mef.config import CELERY_BEAT_SCHEDULE
+from rero_mef.config import (
+    CELERY_BEAT_SCHEDULE,
+    RERO_MEF_VIAF_REQUEST_DELAY,
+    RERO_MEF_VIAF_REQUEST_JITTER,
+    RERO_MEF_VIAF_TOTAL_TIMEOUT,
+)
 from rero_mef.tasks import harvest_records
 
 HARVESTS = {name: entry for name, entry in CELERY_BEAT_SCHEDULE.items() if name.startswith("harvest-")}
@@ -68,3 +73,12 @@ def test_failed_harvest_fails_the_task(harvest_lock):
         pytest.raises(RuntimeError, match=r"agents\.gnd"),
     ):
         harvest_records("agents.gnd")
+
+
+def test_viaf_refresh_ends_before_the_repairs():
+    """The repairs start at midnight and must not audit records the refresh is changing."""
+    refresh = CELERY_BEAT_SCHEDULE["viaf-refresh"]
+    [start_hour] = refresh["schedule"].hour
+    seconds = RERO_MEF_VIAF_REQUEST_DELAY + RERO_MEF_VIAF_REQUEST_JITTER + RERO_MEF_VIAF_TOTAL_TIMEOUT
+
+    assert start_hour + refresh["kwargs"]["batch_size"] * seconds / 3600 <= 24
