@@ -484,6 +484,9 @@ class AgentViafRecord(EntityRecord):
 
                 # Extract VIAF ID (handle both old and new format, ensure string type)
                 viaf_id = data_json.get("viafID") or data_json.get("ns1:viafID")
+                # A merged cluster is answered with HTTP 200 and names the cluster it went into
+                if abandoned := data_json.get("ns0:abandoned_viaf_record"):
+                    viaf_id = (abandoned.get("ns0:redirect") or {}).get("ns0:directto")
                 result["pid"] = str(viaf_id) if viaf_id else None
 
                 # Extract sources (handle both old and new format with ns1: prefix)
@@ -720,8 +723,7 @@ class AgentViafRecord(EntityRecord):
                     old_agent_records[mef_agent_record.pid] = mef_agent_record
             mef_record.pop("viaf_pid", None)
             mef_actions[mef_record.pid]["viaf"] = {current_viaf_pid: Action.DELETE}
-            mef_record.update(data=mef_record, dbcommit=True, reindex=True)
-            AgentMefRecord.flush_indexes()
+            mef_record.replace_or_delete(dbcommit=True, reindex=True)
         # recreate MEF records for agents
         for agent_record in old_agent_records.values():
             mef, _ = agent_record.create_or_update_mef(dbcommit=True, reindex=True)
