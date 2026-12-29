@@ -264,11 +264,12 @@ def test_process_viaf_refresh_oldest_first(viaf_queue):
         {"7001": NOT_FOUND},
         {"7001": (None, "| REDIRECT -> 7003"), "7003": NOT_FOUND},
         {"7001": (None, "| REDIRECT -> 7003"), "7003": (None, "| REDIRECT -> 7004")},
+        {"7001": (None, "| REDIRECT -> 7003"), "7003": ({"pid": "7003", "gnd_pid": 1}, "OK")},
     ],
-    ids=["not found", "redirect target not found", "chained redirect"],
+    ids=["not found", "redirect target not found", "chained redirect", "invalid redirect target"],
 )
 def test_process_viaf_refresh_unresolved_leaves_the_front(viaf_queue, responses):
-    """A record VIAF gives no data for does not block the records after it."""
+    """A record VIAF gives no usable data for does not block the records after it."""
     assert refresh_batch(responses) == list(responses)
     assert refresh_batch({"7002": NOT_FOUND}) == ["7002"]
     assert AgentViafRecord.get_record_by_pid("7001")
