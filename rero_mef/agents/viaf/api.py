@@ -620,7 +620,7 @@ class AgentViafRecord(EntityRecord):
         target_data = _md5.add_md5(target_data)
 
         try:
-            new_record, _ = self.create_or_update(
+            new_record, action = self.create_or_update(
                 data=target_data,
                 dbcommit=dbcommit,
                 reindex=reindex,
@@ -631,6 +631,15 @@ class AgentViafRecord(EntityRecord):
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to target creation error")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            return None, Action.ERROR, redirect_info
+        # `create_or_update` reports a target it could not create instead of raising
+        if action == Action.ERROR:
+            current_app.logger.warning(f"VIAF redirect target not created: {old_pid} -> {redirect_to_pid}")
+            if delete_if_not_found:
+                current_app.logger.info(f"Deleting old VIAF record {old_pid} due to target creation error")
+                self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
+            elif dbcommit:
+                _move_to_queue_end(self, reindex=reindex)
             return None, Action.ERROR, redirect_info
 
         if new_record:
