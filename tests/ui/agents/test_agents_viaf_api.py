@@ -424,6 +424,30 @@ def test_get_online_with_redirect(mock_get, app, agent_viaf_online_response):
     assert new_pid in msg
 
 
+def abandoned_response(redirect):
+    """Answer of VIAF for a cluster that no longer exists."""
+    return mock_response(json_data={"ns0:abandoned_viaf_record": {"xmlns": "http://viaf.org/viaf/terms#", **redirect}})
+
+
+@pytest.mark.parametrize(
+    ("redirect", "expected", "outcome"),
+    [
+        ({"ns0:redirect": {"ns1:viafID": 12345, "ns0:directto": 67890}}, None, "| REDIRECT -> 67890"),
+        ({}, {}, "| NO RECORD"),
+    ],
+    ids=["merged", "without target"],
+)
+@mock.patch("requests.Session.get")
+def test_get_online_abandoned(mock_get, app, redirect, expected, outcome):
+    """An abandoned cluster is a redirect when VIAF names the cluster it was merged into."""
+    mock_get.return_value = abandoned_response(redirect)
+
+    data, msg = AgentViafRecord.get_online_record("VIAF", "12345")
+
+    assert data == expected
+    assert msg.endswith(outcome)
+
+
 @mock.patch("requests.Session.get")
 def test_update_online_handles_redirect(mock_get, app, agent_viaf_record, agent_viaf_online_response):
     """Test update_online reconciles merged VIAF clusters via handle_redirect."""

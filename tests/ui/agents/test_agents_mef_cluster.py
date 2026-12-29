@@ -3,8 +3,13 @@
 
 """Test that one VIAF cluster ends up in one agent MEF record."""
 
-from rero_mef.agents import Action, AgentGndRecord, AgentMefRecord
+from unittest import mock
+
+from rero_mef.agents import Action, AgentGndRecord, AgentMefRecord, AgentViafRecord
+from rero_mef.agents.viaf.tasks import _refresh_viaf_record
 from rero_mef.utils import build_ref_string
+
+from ...utils import create_record, mock_response
 
 
 def make_ref(record):
@@ -92,3 +97,45 @@ def test_create_or_update_mef_moves_cluster_reference_into_occupied_slot(
     own = AgentMefRecord.get_mef(displaced.pid, displaced.name, pid_only=True)
     assert len(own) == 1
     assert "viaf_pid" not in AgentMefRecord.get_record_by_pid(own[0])
+
+
+def test_refresh_abandoned_viaf_merges_mef(app, agent_idref_record, agent_gnd_record):
+    """Refreshing a cluster VIAF merged into another leaves one VIAF and one MEF record."""
+    create_record(AgentViafRecord, {"pid": "OLD", "idref_pid": agent_idref_record.pid})
+    create_record(AgentViafRecord, {"pid": "NEW", "gnd_pid": agent_gnd_record.pid})
+    old_mef = create_mef(agent_idref_record, "OLD")
+    new_mef = create_mef(agent_gnd_record, "NEW")
+    sources = [
+        {"content": f"SUDOC|{agent_idref_record.pid}"},
+        {"content": f"DNB|{agent_gnd_record.pid}"},
+    ]
+    answers = [
+        {"ns0:abandoned_viaf_record": {"ns0:redirect": {"ns0:directto": "NEW"}}},
+        {"viafID": "NEW", "sources": {"source": sources}},
+    ]
+
+    with (
+        mock.patch.dict(app.config, RERO_MEF_VIAF_REQUEST_DELAY=0),
+        mock.patch("requests.Session.get", side_effect=[mock_response(json_data=answer) for answer in answers]),
+    ):
+        action = _refresh_viaf_record(pid="OLD", dbcommit=True, reindex=True)
+
+    assert action == Action.REDIRECT
+    assert AgentViafRecord.get_record_by_pid("OLD") is None
+    assert AgentMefRecord.get_record_by_pid(old_mef) is None
+    merged = AgentMefRecord.get_record_by_pid(new_mef)
+    assert merged["viaf_pid"] == "NEW"
+    assert merged.ref_pids == {"idref": agent_idref_record.pid, "gnd": agent_gnd_record.pid}
+    assert AgentMefRecord.get_mef("OLD", "viaf", pid_only=True) == []
+
+
+def test_delete_viaf_keeps_mef_with_source(app, agent_idref_record):
+    """Deleting a VIAF record only unlinks a MEF record that still holds a source."""
+    viaf = create_record(AgentViafRecord, {"pid": "UNLINKED", "idref_pid": agent_idref_record.pid})
+    mef_pid = create_mef(agent_idref_record, "UNLINKED")
+
+    viaf.delete(dbcommit=True, delindex=True)
+
+    mef = AgentMefRecord.get_record_by_pid(mef_pid)
+    assert "viaf_pid" not in mef
+    assert mef.ref_pids == {"idref": agent_idref_record.pid}
