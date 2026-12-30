@@ -28,6 +28,8 @@ jobs:
         uv run ./scripts/bootstrap --ci --deploy E2E=yes
 
     - name: Run Test
+      env:
+        SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://rero-mef:rero-mef@localhost/rero-mef
       run: uv run poe run_tests
 
     - name: Coverage XML

@@ -31,9 +31,9 @@ OAI_SOURCES=(agents.gnd agents.idref concepts.idref concepts.gnd places.idref pl
 token_line() {
   if [ -z "${3}" ]
   then
-      echo "utils tokens_create -n ${1} -u ${2}"
+      echo "rero utils token-create -n ${1} -u ${2}"
   else
-      echo "utils tokens_create -n ${1} -u ${2} -t ${3}"
+      echo "rero utils token-create -n ${1} -u ${2} -t ${3}"
   fi
 }
 
@@ -83,6 +83,12 @@ roles add monitoring@rero.ch monitoring
 # create token access for monitoring
 EOF
   token_line monitoring monitoring@rero.ch ${INVENIO_RERO_ACCESS_TOKEN_MONITORING}
+}
+
+# The scheduled tasks, stored in the recreated database: a beat already running
+# creates its tables only when it starts, so it would find none without this.
+batch_scheduler() {
+  echo "rero scheduler init"
 }
 
 # The OAI harvester configuration and the last run of every source.
