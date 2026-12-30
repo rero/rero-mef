@@ -60,7 +60,7 @@ dependencies = [
     "poethepoet",
     "pymarc>=5.2.0",
     "sqlitedict>=2.1.0",
-    "rero-invenio-base>=2.0.0",
+    "rero-invenio-base>=2.1.0",
     "dojson>=1.7.0"
 ]
 
@@ -216,7 +216,6 @@ gen-certs = {cmd = "./scripts/gen-certs", help = "Generates the development TLS 
 lint = {cmd = "ruff check", help = "Checks linting"}
 server = {cmd = "./scripts/server", help = "Starts the server "}
 setup = {cmd = "./scripts/setup", help = "Runs setup"}
-update = {cmd = "./scripts/update", help = "Runs update"}
 run_tests = {cmd = "./scripts/test", help = "Runs all tests"}
 tests = {cmd = "pytest", help = "pytest"}
 tests_debug = {cmd = "pytest -s -vv --no-cov", help = "pytest -s -vv --no-cov"}

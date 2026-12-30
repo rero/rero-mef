@@ -88,10 +88,12 @@ $ uv run poe console
 
 ## Upgrading
 
-In order to upgrade an existing instance simply run:
+To upgrade an existing instance, update the mappings of the indices and the
+database, then follow the steps of the release notes:
 
 ```console
-$ ./scripts/update
+$ uv run invenio rero search index update-mapping
+$ uv run invenio alembic upgrade
 ```
 
 ## Testing
