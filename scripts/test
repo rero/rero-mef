@@ -41,6 +41,10 @@ add_exceptions "PYSEC-2026-1845"
 # division and modulo can trigger a hardware exception. Mitigated: pillow only comes with
 # invenio-formatter, and rero-mef never evaluates ImageMath expressions.
 add_exceptions "CVE-2026-137940"
+# bleach 6.4.0 GHSA-g75f-g53v-794x (no patched release): CPU exhaustion in
+# linkify(parse_email=True). Mitigated: neither rero-mef nor the dependencies that bring
+# bleach (invenio-formatter, invenio-records-rest, marshmallow-utils) call linkify.
+add_exceptions "GHSA-g75f-g53v-794x"
 pip-audit "${pip_audit_exceptions[@]}"
 
 info_msg "Test formatting:"
