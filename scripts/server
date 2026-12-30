@@ -13,7 +13,11 @@ set -e
 # Displays program name
 msg "PROGRAM: ${PROGRAM}"
 
-PORT=5002
+# The port comes from the environment, then from .env, then from the default.
+if [[ -z "${FLASK_RUN_PORT}" ]]; then
+  FLASK_RUN_PORT=$(dotenv --file "$(dirname "$0")/../.env" get FLASK_RUN_PORT 2>/dev/null || true)
+fi
+PORT="${FLASK_RUN_PORT:-5070}"
 HTTP=false
 UI=true
 

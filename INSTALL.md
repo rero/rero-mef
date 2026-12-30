@@ -64,7 +64,7 @@ rero-mef only serves the REST API (`/api/...`) and the JSON schemas
 (`/schemas/...`). The user interface is the separate
 [rero-mef-ui](https://github.com/rero/rero-mef-ui) application: to run it
 against this server, set the `target` of its `proxy.conf.json` to
-`https://localhost:5002` (with `"secure": false` for the self-signed
+`https://localhost:5070` (with `"secure": false` for the self-signed
 certificate) and start it with `pnpm start`.
 
 The server runs over HTTPS and reads its certificate from `.certs/`, which the
