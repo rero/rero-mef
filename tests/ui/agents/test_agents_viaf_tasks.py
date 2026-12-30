@@ -251,6 +251,7 @@ def viaf_queue(app):
 
 
 NOT_FOUND = ({}, "NO RECORD")
+INVALID = {"gnd_pid": 1}
 
 
 def test_process_viaf_refresh_oldest_first(viaf_queue):
@@ -264,9 +265,18 @@ def test_process_viaf_refresh_oldest_first(viaf_queue):
         {"7001": NOT_FOUND},
         {"7001": (None, "| REDIRECT -> 7003"), "7003": NOT_FOUND},
         {"7001": (None, "| REDIRECT -> 7003"), "7003": (None, "| REDIRECT -> 7004")},
-        {"7001": (None, "| REDIRECT -> 7003"), "7003": ({"pid": "7003", "gnd_pid": 1}, "OK")},
+        {"7001": (None, "| REDIRECT -> 7003"), "7003": ({"pid": "7003", **INVALID}, "OK")},
+        {"7001": (None, "| REDIRECT -> 7002"), "7002": ({"pid": "7002", **INVALID}, "OK")},
+        {"7001": ({"pid": "7001", **INVALID}, "OK")},
     ],
-    ids=["not found", "redirect target not found", "chained redirect", "invalid redirect target"],
+    ids=[
+        "not found",
+        "redirect target not found",
+        "chained redirect",
+        "invalid new redirect target",
+        "invalid existing redirect target",
+        "invalid record",
+    ],
 )
 def test_process_viaf_refresh_unresolved_leaves_the_front(viaf_queue, responses):
     """A record VIAF gives no usable data for does not block the records after it."""

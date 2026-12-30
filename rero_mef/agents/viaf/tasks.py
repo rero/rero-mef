@@ -107,6 +107,9 @@ def _refresh_viaf_record(
     if action == Action.UPTODATE and dbcommit:
         _move_to_queue_end(viaf_record, reindex=reindex)
 
+    if action == Action.ERROR and dbcommit and (existing_record := AgentViafRecord.get_record_by_pid(pid)):
+        _move_to_queue_end(existing_record, reindex=reindex)
+
     if update_agents and action == Action.UPTODATE:
         # Force-sync agents even though VIAF data is unchanged — useful after
         # a bug fix in agent processing without needing to modify VIAF records.

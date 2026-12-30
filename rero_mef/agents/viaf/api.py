@@ -15,6 +15,7 @@ import requests
 from flask import current_app
 from invenio_search.api import RecordsSearch
 from invenio_search.engine import dsl
+from jsonschema.exceptions import ValidationError
 
 from rero_mef.extensions import MD5Extension
 from rero_mef.filter import exists_filter
@@ -25,6 +26,7 @@ from rero_mef.utils import (
 )
 from rero_mef.version import __version__
 
+from ...api import format_record_error
 from .. import AgentGndRecord, AgentIdrefRecord, AgentMefRecord, AgentReroRecord
 from ..api import Action, EntityIndexer, EntityRecord
 from .fetchers import viaf_id_fetcher
@@ -632,9 +634,9 @@ class AgentViafRecord(EntityRecord):
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to target creation error")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
             return None, Action.ERROR, redirect_info
-        # `create_or_update` reports a target it could not create instead of raising
+        # `create_or_update` reports a target it could not save instead of raising
         if action == Action.ERROR:
-            current_app.logger.warning(f"VIAF redirect target not created: {old_pid} -> {redirect_to_pid}")
+            current_app.logger.warning(f"VIAF redirect target not saved: {old_pid} -> {redirect_to_pid}")
             if delete_if_not_found:
                 current_app.logger.info(f"Deleting old VIAF record {old_pid} due to target creation error")
                 self.delete(force=True, dbcommit=dbcommit, delindex=reindex)
@@ -685,16 +687,23 @@ class AgentViafRecord(EntityRecord):
         reindex=False,
         test_md5=False,
     ):
-        """Create or update VIAF record."""
-        record, action = super().create_or_update(
-            data=data,
-            id_=id_,
-            delete_pid=delete_pid,
-            dbcommit=dbcommit,
-            reindex=reindex,
-            test_md5=test_md5,
-        )
-        return record, action
+        """Create or update VIAF record.
+
+        :returns: Tuple (record, action), (None, `Action.ERROR`) if the data could not be saved.
+        """
+        try:
+            record, action = super().create_or_update(
+                data=data,
+                id_=id_,
+                delete_pid=delete_pid,
+                dbcommit=dbcommit,
+                reindex=reindex,
+                test_md5=test_md5,
+            )
+        except ValidationError as err:
+            current_app.logger.error(f"UPDATE viaf {data.get('pid')}: {format_record_error(err)}")
+            return None, Action.ERROR
+        return (None if action == Action.ERROR else record), action
 
     def delete(self, force=True, dbcommit=False, delindex=False):
         """Delete record and persistent identifier.
