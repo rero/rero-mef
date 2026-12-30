@@ -144,6 +144,17 @@ if ${UI}; then
 EOF
   UI_SSL=()
   ${HTTP} || UI_SSL=(--ssl --ssl-cert "$(cd "$(dirname "${CERT}")" && pwd)/dev.crt" --ssl-key "$(cd "$(dirname "${KEY}")" && pwd)/dev.key")
+  # The server rendering of the pages calls the API from Node, which does not
+  # read the trust store of the system: without the authority of the
+  # certificate, it refuses the connection and the pages answer 503. That is the
+  # one of mkcert, or the certificate itself when it is self-signed.
+  if ! ${HTTP} && [[ -z "${NODE_EXTRA_CA_CERTS}" ]]; then
+    NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT 2>/dev/null || true)/rootCA.pem"
+    if ! openssl verify -CAfile "${NODE_EXTRA_CA_CERTS}" "${CERT}" &> /dev/null; then
+      NODE_EXTRA_CA_CERTS="$(cd "$(dirname "${CERT}")" && pwd)/dev.crt"
+    fi
+    export NODE_EXTRA_CA_CERTS
+  fi
   [[ -d "${UI_PATH}/node_modules" ]] || (cd "${UI_PATH}" && pnpm install --frozen-lockfile)
   # `ng` itself rather than `pnpm start`: pnpm exits at once on Ctrl-C and leaves
   # its dev server running, out of reach of the cleanup. No terminal input, so
