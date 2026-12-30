@@ -218,8 +218,8 @@ server = {cmd = "./scripts/server", help = "Starts the server "}
 setup = {cmd = "./scripts/setup", help = "Runs setup"}
 update = {cmd = "./scripts/update", help = "Runs update"}
 run_tests = {cmd = "./scripts/test", help = "Runs all tests"}
-test_services_down = {cmd = "docker compose --env-file .env.test down --volumes", help = "Removes the services of the tests and their data"}
-test_services_up = {cmd = "docker compose --env-file .env.test up -d", help = "Starts the services of the tests, on the standard ports"}
+test_services_down = {cmd = "docker compose --project-name rero-mef-test --env-file .env.test down --volumes", help = "Removes the services of the tests and their data"}
+test_services_up = {cmd = "docker compose --project-name rero-mef-test --env-file .env.test up -d", help = "Starts the services of the tests, on the standard ports"}
 tests = {cmd = "pytest", help = "pytest"}
 tests_debug = {cmd = "pytest -s -vv --no-cov", help = "pytest -s -vv --no-cov"}
 
