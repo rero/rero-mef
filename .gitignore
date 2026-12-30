@@ -65,8 +65,7 @@ target/
 .*.sw?
 
 # Celery Beat
-celerybeat-schedule
-celerybeat-schedule.db
+celerybeat-schedule*
 
 # Environment variables
 .env
