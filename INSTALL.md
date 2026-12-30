@@ -81,10 +81,16 @@ $ uv run poe server
 
 rero-mef only serves the REST API (`/api/...`) and the JSON schemas
 (`/schemas/...`). The user interface is the separate
-[rero-mef-ui](https://github.com/rero/rero-mef-ui) application: to run it
-against this server, set the `target` of its `proxy.conf.json` to
-`https://localhost:5070` (with `"secure": false` for the self-signed
-certificate) and start it with `pnpm start`.
+[rero-mef-ui](https://github.com/rero/rero-mef-ui) application. When its
+repository is next to this one, or at the path given by the `MEF_UI_PATH`
+environment variable, the command starts it too:
+
+- the user interface listens on <https://localhost:5070> and proxies `/api` and
+  `/schemas` to the API;
+- the API listens on the next port, <https://localhost:5071>.
+
+Without rero-mef-ui, or with `uv run poe server --no_ui`, the API runs alone on
+<https://localhost:5070>. Set `FLASK_RUN_PORT` in `.env` to use another port.
 
 The server runs over HTTPS and reads its certificate from `.certs/`, which the
 bootstrap generates. The pair is never versioned; regenerate it at any time
