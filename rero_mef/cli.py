@@ -52,6 +52,7 @@ from .tasks import repair_type_conflicts as task_repair_type_conflicts
 from .utils import (
     JsonWriter,
     add_oai_source,
+    advisory_lock,
     bulk_load_ids,
     bulk_load_metadata,
     bulk_load_pids,
@@ -820,15 +821,19 @@ def harvestname(name, from_date, until_date, arguments, quiet, enqueue, test_md5
             )
             click.echo(f"Scheduled job {job.id}")
         else:
-            count, action_count, mef_action_count = harvest_task(
-                from_date=from_date,
-                until_date=until_date,
-                test_md5=test_md5,
-                verbose=(not quiet),
-                debug=debug,
-                viaf_online=viaf_online,
-                **arguments,
-            )
+            with advisory_lock(f"harvest:{name}") as locked:
+                if not locked:
+                    click.secho(f"Harvest {name} not started: another one is still running", fg="red", err=True)
+                    sys.exit(1)
+                count, action_count, mef_action_count = harvest_task(
+                    from_date=from_date,
+                    until_date=until_date,
+                    test_md5=test_md5,
+                    verbose=(not quiet),
+                    debug=debug,
+                    viaf_online=viaf_online,
+                    **arguments,
+                )
             if count < 0:
                 # The failure is already logged and sent to Sentry; the exit code makes the cronjob fail too.
                 click.secho(f"Harvest {name} failed", fg="red", err=True)
