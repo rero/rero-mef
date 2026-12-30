@@ -4,6 +4,7 @@
 """Test REST API monitoring."""
 
 from flask import url_for
+from invenio_accounts.testutils import create_test_user, login_user_via_session
 
 from rero_mef.agents.idref.api import AgentIdrefRecord
 
@@ -35,6 +36,10 @@ def test_monitoring_mef_counts(app, client):
     """The MEF counts are given to the monitoring role only."""
     res = client.get(url_for("mef_monitoring.mef_counts"))
     assert res.status_code == 401
+
+    login_user_via_session(client, user=create_test_user("no-role@rero.ch"))
+    res = client.get(url_for("mef_monitoring.mef_counts"))
+    assert res.status_code == 403
 
     create_and_login_monitoring_user(app, client)
     res = client.get(url_for("mef_monitoring.mef_counts"))
